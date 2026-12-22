@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Geometry fixture</title>
+    <style>
+        body { margin: 0; font: 16px/24px monospace; }
+        p, h2 { margin: 0; font-size: 16px; line-height: 24px; }
+        div.w { display: contents; }
+    </style>
+</head>
+<body>
+    <h2 id="tall">Tall</h2>
+    <p id="long"></p>
+    <h2 id="after">After</h2>
+    <p>short paragraph after the long one</p>
+    <script>
+        document.getElementById('long').textContent =
+            Array.from({ length: 900 }, (_, i) => `word${i}`).join(' ');
+    </script>
+</body>
+</html>

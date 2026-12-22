@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Cooperating document</title>
+</head>
+<body>
+    <h1 id="agent">Cooperating document</h1>
+    <p>This document answers observation requests from one parent origin.</p>
+    <script src="../exposure.js"></script>
+    <script src="../exposure-dom.js"></script>
+    <script>
+        ExposureDOM.serve(window, [new URLSearchParams(location.search).get('parent')]);
+    </script>
+</body>
+</html>

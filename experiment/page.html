@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Rental terms (invented)</title>
+    <style>
+        body { margin: 0 20px; font: 18px/28px serif; }
+        section { padding-bottom: 260px; }
+        .last { padding-bottom: 900px; }
+    </style>
+</head>
+<body>
+    <section>
+        <h2 id="deposit">Deposit</h2>
+        <p>The deposit is 900 euros. It is returned within 30 days after the keys are handed back.</p>
+    </section>
+    <section>
+        <h2 id="notice">Notice</h2>
+        <p>The notice period is 60 days. Notice must be given in writing.</p>
+    </section>
+    <section>
+        <h2 id="repairs">Repairs</h2>
+        <p id="repairs-text"></p>
+    </section>
+    <section>
+        <h2 id="parking">Parking</h2>
+        <p>A parking place costs 45 euros per month. The garage closes at 23 hours.</p>
+    </section>
+    <section class="last">
+        <h2 id="pets">Pets</h2>
+        <p>Pets need written consent. The cleaning fee for pets is 120 euros.</p>
+    </section>
+    <script>
+        const filler = n => Array.from({ length: n }, () =>
+            'The tenant reports any damage promptly and allows access for inspection at agreed times.').join(' ');
+        document.getElementById('repairs-text').textContent = filler(12) +
+            ' Repairs below 75 euros are paid by the tenant. ' + filler(30);
+    </script>
+</body>
+</html>

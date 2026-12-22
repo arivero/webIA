@@ -20,7 +20,10 @@
         <div id="debug-info">
             <p><strong>Debug Info:</strong></p>
             <p>Scroll Position: <span id="scroll-position">N/A</span></p>
-            <p>Visible Elements: <span id="visible-elements">N/A</span></p>
+            <p>Fully contained elements (old criterion): <span id="visible-elements">N/A</span></p>
+            <p>Frame observation: <span id="frame-state">N/A</span></p>
+            <p>Section exposure (f now, E recency): <span id="exposure-scores">N/A</span></p>
+            <p>Current section: <span id="current-section">N/A</span></p>
         </div>
     </div>
     <div id="iframe-container">
@@ -28,6 +31,8 @@
         <iframe id="html-iframe" src="example.html"></iframe>
     </div>
 
+    <script src="exposure.js"></script>
+    <script src="exposure-dom.js"></script>
     <script>
         const messagesDiv = document.getElementById('messages');
         const inputField = document.getElementById('input-field');
@@ -39,6 +44,123 @@
         const visibleElementsSpan = document.getElementById('visible-elements');
         const iframeUrlInput = document.getElementById('iframe-url-input');
         const loadIframeButton = document.getElementById('load-iframe');
+
+        const frameStateSpan = document.getElementById('frame-state');
+        const exposureScoresSpan = document.getElementById('exposure-scores');
+        const currentSectionSpan = document.getElementById('current-section');
+
+        const TAU_SECONDS = 10;
+        const tracker = Exposure.createTracker(TAU_SECONDS);
+        const now = () => performance.now() / 1000;
+        let documentNumber = 0;      // increases on every load: a navigation is a new context
+        let observation = null;      // latest observation, or null when the frame is unobservable
+        let agentReply = null;       // latest reply of a cooperating cross-origin document
+        let watchedWindow = null;
+        let pendingFrame = false;
+
+        function frameObservation(ask) {
+            let doc = null;
+            try {
+                doc = iframe.contentWindow.document;
+            } catch (error) { /* cross-origin */ }
+            if (doc) return ExposureDOM.observe(iframe.contentWindow);
+            // A reply must not send the next request, or the two pages would loop.
+            if (ask) iframe.contentWindow.postMessage(ExposureDOM.request(), '*');
+            return agentReply && now() - agentReply.time < 3 ? agentReply.observation : null;
+        }
+
+        function recordObservation(ask = true) {
+            const t = now();
+            observation = frameObservation(ask);
+            if (!observation) {
+                tracker.observe(t, null);
+            } else {
+                const fractions = {};
+                const spans = {};
+                for (const s of observation.sections) {
+                    // A hidden tab shows nothing on screen.
+                    fractions[s.id] = document.visibilityState === 'hidden' ? 0 : s.fraction;
+                    spans[s.id] = s.spans;
+                }
+                const key = JSON.stringify([documentNumber, observation.url, observation.revision]);
+                tracker.observe(t, key, fractions, spans);
+            }
+            showExposure(t);
+        }
+
+        function currentChoice(t) {
+            if (!observation) return null;
+            const scores = tracker.scores(t);
+            const best = Exposure.chooseSection(observation.sections.map(s => s.id),
+                id => scores[id], id => tracker.fraction(id));
+            if (!best) return null;
+            const section = observation.sections.find(s => s.id === best.id);
+            return { ...best, section, text: Exposure.spanText(tracker.spans(best.id), section.text) };
+        }
+
+        function showExposure(t) {
+            if (!observation) {
+                frameStateSpan.textContent = 'unobservable frame (no access to its content or geometry)';
+                exposureScoresSpan.textContent = 'N/A';
+                currentSectionSpan.textContent = 'N/A';
+                return;
+            }
+            const scores = tracker.scores(t);
+            frameStateSpan.textContent = `observed, revision ${observation.revision} (${observation.policy})`;
+            exposureScoresSpan.textContent = observation.sections.map(s =>
+                `${s.id}: ${s.state}, f=${tracker.fraction(s.id).toFixed(3)}, E=${(scores[s.id] || 0).toFixed(2)}`
+            ).join('; ') || 'no text';
+            const best = currentChoice(t);
+            currentSectionSpan.textContent = best ? best.id : 'none seen yet';
+        }
+
+        function describeViewport() {
+            recordObservation();
+            if (!observation) {
+                addMessage('I cannot observe this frame, so I do not know what is on your screen.');
+                return;
+            }
+            const best = currentChoice(now());
+            if (!best) {
+                addMessage('No text of this document has been on screen yet.');
+                return;
+            }
+            const where = best.fraction > 0
+                ? `on screen now (${(100 * best.fraction).toFixed(1)}% of the viewport)`
+                : 'off screen now; the text below is what was last on screen';
+            addMessage(`Current section: "${best.section.title}" [${best.id}], ${where}. ` +
+                `Screen exposure does not show what you read. Text: ${best.text}`);
+        }
+
+        function scheduleObservation() {
+            if (pendingFrame) return;
+            pendingFrame = true;
+            requestAnimationFrame(() => {
+                pendingFrame = false;
+                recordObservation();
+            });
+        }
+
+        function watchFrame() {
+            try {
+                const win = iframe.contentWindow;
+                if (win === watchedWindow && win.document.webiaWatched) return;
+                win.document.addEventListener('scroll', scheduleObservation, true);
+                win.addEventListener('resize', scheduleObservation);
+                win.document.webiaWatched = true;
+                watchedWindow = win;
+            } catch (error) { /* cross-origin: polled through the message protocol */ }
+        }
+
+        window.addEventListener('message', event => {
+            if (event.source !== iframe.contentWindow) return;
+            const reply = ExposureDOM.readReply(event.data);
+            if (!reply) return;
+            agentReply = { time: now(), observation: reply };
+            recordObservation(false);
+        });
+        document.addEventListener('visibilitychange', () => recordObservation());
+        window.addEventListener('resize', scheduleObservation);
 
         loadIframeButton.addEventListener('click', () => {
             const url = iframeUrlInput.value.trim();
@@ -87,10 +209,7 @@
                 const viewportHeight = iframe.contentWindow.innerHeight;
                 scrollPositionSpan.textContent = `Top: ${scrollTop}, Viewport Height: ${viewportHeight}`;
 
-                const visibleElements = Array.from(iframeDoc.querySelectorAll('*')).filter(el => {
-                    const rect = el.getBoundingClientRect();
-                    return rect.top >= 0 && rect.bottom <= viewportHeight;
-                }).map(el => el.id || el.tagName).join(', ');
+                const visibleElements = ExposureDOM.containedElements(iframeDoc, viewportHeight).map(el => el.id || el.tagName).join(', ');
                 visibleElementsSpan.textContent = visibleElements || 'No identifiable elements';
             } catch (error) {
                 scrollPositionSpan.textContent = 'No info (CORS restriction)';
@@ -106,7 +225,9 @@
             inputField.value = '';
 
             // Simple AI response logic
-            if (userInput.toLowerCase().includes('section 1')) {
+            if (/what is visible|current section|where am i/.test(userInput.toLowerCase())) {
+                describeViewport();
+            } else if (userInput.toLowerCase().includes('section 1')) {
                 addMessage('Let me navigate to Section 1 for you.');
                 navigateToElement('section1');
             } else if (userInput.toLowerCase().includes('section 2')) {
@@ -174,7 +295,7 @@
                         const parser = new DOMParser();
                         const doc = parser.parseFromString(html, 'text/html');
                         const anchors = Array.from(doc.querySelectorAll('a')).map(a => a.href || a.textContent).join(', ');
-                        addMessage(`Fallback - Found anchors: ${anchors}`);
+                        addMessage(`Fallback - Found anchors in a fetched snapshot (not the displayed frame): ${anchors}`);
                     })
                     .catch(err => addMessage('Fetch fallback failed: ' + err.message));
             }
@@ -188,6 +309,10 @@
 
         // Update iframe header when hash changes
         iframe.addEventListener('load', () => {
+            documentNumber++;
+            agentReply = null;
+            watchFrame();
+            recordObservation();
             updateIframeHeader();
             updateDebugInfo();
         });
@@ -196,6 +321,8 @@
         setInterval(() => {
             detectIframeNavigation();
             updateDebugInfo();
+            watchFrame();
+            recordObservation();
         }, 1000);
 
         // Initial AI greeting

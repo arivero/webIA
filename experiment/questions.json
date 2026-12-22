@@ -1,0 +1,44 @@
+[
+  {
+    "id": "q1", "situation": "one short section read, fully on screen",
+    "trace": [["deposit", 0, 20]],
+    "question": "How large is the amount mentioned here?", "pattern": "(\\d+) euros", "answer": "900",
+    "evidence": "The deposit is 900 euros."
+  },
+  {
+    "id": "q2", "situation": "jumped to another section one second ago",
+    "trace": [["deposit", 0, 30], ["parking", 0, 1]],
+    "question": "How large is the amount on the screen I just opened?", "pattern": "(\\d+) euros", "answer": "45",
+    "evidence": "A parking place costs 45 euros per month."
+  },
+  {
+    "id": "q3", "situation": "long stay on a short section (the long Repairs section below it also on screen), then one second elsewhere",
+    "trace": [["notice", 0, 30], ["pets", 0, 1]],
+    "question": "How many days does the part I was studying give?", "pattern": "(\\d+) days", "answer": "60",
+    "evidence": "The notice period is 60 days."
+  },
+  {
+    "id": "q4", "situation": "inside a paragraph taller than the viewport",
+    "trace": [["deposit", 0, 5], ["repairs", 300, 20]],
+    "question": "Up to which amount does the tenant pay here?", "pattern": "below (\\d+) euros", "answer": "75",
+    "evidence": "Repairs below 75 euros are paid by the tenant."
+  },
+  {
+    "id": "q5", "situation": "read a section, then scrolled just past it, the next section on screen",
+    "trace": [["parking", 0, 25], ["parking", 200, 2]],
+    "question": "At what hour does it close?", "pattern": "closes at (\\d+)", "answer": "23",
+    "evidence": "The garage closes at 23 hours."
+  },
+  {
+    "id": "q6", "situation": "several sections on screen, the question is about the second",
+    "trace": [["deposit", 0, 20]],
+    "question": "Which number of days applies to the notice?", "pattern": "(\\d+) days", "answer": "60",
+    "evidence": "The notice period is 60 days."
+  },
+  {
+    "id": "q7", "situation": "quick scroll through several sections, stopping on the last",
+    "trace": [["deposit", 0, 2], ["notice", 0, 2], ["parking", 0, 2], ["pets", 0, 8]],
+    "question": "What is the fee on this part?", "pattern": "(\\d+) euros", "answer": "120",
+    "evidence": "The cleaning fee for pets is 120 euros."
+  }
+]
